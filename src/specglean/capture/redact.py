@@ -155,6 +155,16 @@ class Redactor:
             return None
         return None
 
+    def label(self, text: str) -> str:
+        """Hide recognisable data inside a visible text. Names of people cannot be recognised."""
+        text = re.sub(r"\S+@\S+", "<email>", " ".join(text.split()))
+        text = re.sub(r"\+?\d[\d\s().-]{6,}\d", "<number>", text)
+        words = [
+            f"<{found}>" if (found := classify(word)) in ("uuid", "jwt", "token", "uri") else word
+            for word in text.split()
+        ]
+        return " ".join(words)[:60]
+
     def location(self, url: str) -> Location:
         """Describe a URL. Credentials and fragments are dropped."""
         parts = urlsplit(url)

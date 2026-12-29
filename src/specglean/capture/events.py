@@ -31,4 +31,14 @@ class PageFailed:
     error: str
 
 
-Event = PageVisited | ExchangeRecorded | RequestBlocked | PageFailed
+@dataclass(frozen=True, slots=True)
+class ActionChosen:
+    step: int
+    kind: str
+    label: str
+    target: str
+    chosen_by: str
+    reason: str
+
+
+Event = ActionChosen | PageVisited | ExchangeRecorded | RequestBlocked | PageFailed

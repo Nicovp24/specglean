@@ -12,6 +12,7 @@ rules in the same flags are a second barrier that does not depend on this code r
 import asyncio
 import contextlib
 import re
+import time
 from collections.abc import AsyncIterator, Callable, Coroutine
 from contextlib import asynccontextmanager
 from typing import Any
@@ -32,6 +33,7 @@ from specglean.capture.redact import Redactor, custom_header_names, is_json, med
 from specglean.policy import SAFE_METHODS, Policy, Reason, Request
 
 API_TYPES = frozenset({"xhr", "fetch", "ping"})
+ENDLESS_TYPES = frozenset({"eventsource", "media", "websocket"})
 MAX_BODY_BYTES = 5 * 1024 * 1024
 
 
@@ -96,7 +98,9 @@ class Gate:
             await self._session.send("Fetch.continueRequest", answer)
             return
         self._on_block(reason, request)
-        await self._session.send("Fetch.failRequest", {**answer, "errorReason": "BlockedByClient"})
+        # "Aborted" keeps the current page; the other reason would replace it with an error page.
+        error = "Aborted" if request.is_page else "BlockedByClient"
+        await self._session.send("Fetch.failRequest", {**answer, "errorReason": error})
 
     async def _is_top_level(self, frame_id: str) -> bool:
         # A page target has the same id as its main frame; embedded frames never match one.
@@ -117,14 +121,39 @@ class Capture:
         self._redactor = redactor
         self._emit = emit
         self._tasks = _Tasks()
+        self._in_flight: set[BrowserRequest] = set()
+        self._last_activity = 0.0
         self.throttled = asyncio.Event()
         """Set when the site answers 429: the session must stop instead of insisting."""
 
     async def attach(self, context: BrowserContext) -> None:
         # Never connecting the route is enough; this only exists to report the attempt.
         await context.route_web_socket(re.compile(".*"), self._on_web_socket)
+        # Playwright's "networkidle" never arrives when a navigation is aborted, so count here.
+        context.on("request", self._on_start)
+        context.on("requestfinished", self._on_end)
+        context.on("requestfailed", self._on_end)
         context.on("requestfinished", lambda request: self._tasks.spawn(self._record(request)))
         context.on("requestfailed", self._record_unexecuted)
+
+    def _on_start(self, request: BrowserRequest) -> None:
+        if request.resource_type not in ENDLESS_TYPES:
+            self._in_flight.add(request)
+            self._last_activity = time.monotonic()
+
+    def _on_end(self, request: BrowserRequest) -> None:
+        self._in_flight.discard(request)
+        self._last_activity = time.monotonic()
+
+    async def idle(self, *, quiet: float, timeout: float) -> None:  # noqa: ASYNC109
+        """Wait until there has been no traffic for ``quiet`` seconds, but not forever."""
+        started = time.monotonic()
+        while (now := time.monotonic()) - started < timeout:
+            since = max(self._last_activity, started)
+            if not self._in_flight and now - since >= quiet:
+                return
+            await asyncio.sleep(0.05)
+        self._in_flight.clear()  # Whatever is left belongs to a request that hangs.
 
     async def drain(self) -> None:
         """Wait until every finished response has been recorded."""
