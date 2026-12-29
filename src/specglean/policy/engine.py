@@ -84,12 +84,14 @@ class Policy:
             return None
         if reason := await self._refusal(request):
             return reason
+        # Counted before any await: concurrent requests must not slip past the limit together.
         self.budget.requests += 1
         self.budget.pages += request.is_page
         if request.resource_type in PACED_TYPES:
             interval = 1 / self.budget.limits.requests_per_second
-            await self._pacer.wait(max(interval, await self._robots.crawl_delay(request.url)))
-            if self.budget.seconds_left == 0:
+            interval = max(interval, await self._robots.crawl_delay(request.url))
+            if not await self._pacer.wait(interval, self.budget.seconds_left):
+                self.budget.out_of_time = True
                 return Reason.BUDGET
         return None
 
@@ -100,10 +102,10 @@ class Policy:
             return Reason.UNSAFE_METHOD
         if is_unsafe_path(request.url):
             return Reason.UNSAFE_PATH
+        if not await self._robots.allows(request.url):
+            return Reason.ROBOTS
         if self.budget.exhausted():
             return Reason.BUDGET
         if request.is_page and self.budget.pages >= self.budget.limits.max_pages:
             return Reason.PAGE_LIMIT
-        if not await self._robots.allows(request.url):
-            return Reason.ROBOTS
         return None

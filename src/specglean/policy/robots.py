@@ -1,5 +1,6 @@
 """robots.txt, following RFC 9309: missing file allows, unreachable file forbids."""
 
+import asyncio
 from collections.abc import Awaitable, Callable
 from urllib.parse import urljoin, urlsplit
 
@@ -46,13 +47,15 @@ class Robots:
         self._fetch = fetch
         self._agent = agent
         self._parsed: dict[str, Protego] = {}
+        self._lock = asyncio.Lock()
 
     async def _rules(self, url: str) -> Protego:
         parts = urlsplit(url)
         origin = f"{parts.scheme}://{parts.netloc.rpartition('@')[2].lower()}"
-        if origin not in self._parsed:
-            self._parsed[origin] = Protego.parse(await self._fetch(f"{origin}/robots.txt"))
-        return self._parsed[origin]
+        async with self._lock:  # A page fires many requests at once; ask only once.
+            if origin not in self._parsed:
+                self._parsed[origin] = Protego.parse(await self._fetch(f"{origin}/robots.txt"))
+            return self._parsed[origin]
 
     async def allows(self, url: str) -> bool:
         return (await self._rules(url)).can_fetch(url, self._agent)

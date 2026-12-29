@@ -29,12 +29,16 @@ class Pacer:
         self._sleep = sleep
         self._next_slot = 0.0
 
-    async def wait(self, interval: float) -> None:
+    async def wait(self, interval: float, patience: float) -> bool:
+        """Take the next slot, or return ``False`` at once if it is too far away."""
         now = self._clock()
         slot = max(now, self._next_slot)
+        if slot - now >= patience:
+            return False
         self._next_slot = slot + interval
         if slot > now:
             await self._sleep(slot - now)
+        return True
 
 
 @dataclass(slots=True)
@@ -43,6 +47,8 @@ class Budget:
     clock: Clock = time.monotonic
     pages: int = 0
     requests: int = 0
+    out_of_time: bool = False
+    """Set early when a request would have to wait past the deadline."""
     _started: float = field(init=False)
 
     def __post_init__(self) -> None:
@@ -54,7 +60,7 @@ class Budget:
 
     def exhausted(self) -> str | None:
         """Name of the limit that stops all further traffic, if any."""
-        if self.seconds_left == 0:
+        if self.out_of_time or self.seconds_left == 0:
             return "max_seconds"
         if self.requests >= self.limits.max_requests:
             return "max_requests"
