@@ -3,22 +3,39 @@
 import asyncio
 import json
 from collections import Counter
+from collections.abc import Callable, Coroutine
+from enum import StrEnum
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
 import typer
 
-from specglean.capture.events import Event, ExchangeRecorded, PageFailed, PageVisited
+from specglean.capture.events import (
+    ActionChosen,
+    Event,
+    ExchangeRecorded,
+    PageFailed,
+    PageVisited,
+)
 from specglean.capture.model import Exchange
+from specglean.explore import HeuristicStrategy, ModelStrategy, improve_names
 from specglean.generate import render_all
-from specglean.infer import infer_api
+from specglean.infer import Api, infer_api
+from specglean.llm import LLMError, LLMProvider, ProviderName, create_provider
 from specglean.policy import Limits, ScopeError
-from specglean.session import CaptureOptions, StopReason, run_capture
+from specglean.session import CaptureOptions, CaptureResult, StopReason, run_capture
 from specglean.store import Store, StoreError
 
 app = typer.Typer(no_args_is_help=True, add_completion=False, pretty_exceptions_enable=False)
 
 Database = Annotated[Path, typer.Option("--db", help="SQLite file with the captured sessions.")]
+
+
+class Agent(StrEnum):
+    HEURISTIC = "heuristic"
+    GEMINI = "gemini"
+    OLLAMA = "ollama"
+    RECORDED = "recorded"
 
 
 @app.callback()
@@ -47,19 +64,81 @@ def capture(
     db: Database = Path("specglean.db"),
 ) -> None:
     """Open pages in Chromium and record the API requests they make."""
-    try:
+    options = CaptureOptions(
+        urls=urls,
+        allow_hosts=allow_host or [],
+        limits=Limits(max_pages, max_requests, max_seconds, rate),
+        keep_values=keep_values,
+        headed=headed,
+    )
+    _run_session(lambda store: run_capture(options, store, _print_event), db)
+
+
+@app.command()
+def explore(
+    urls: Annotated[list[str], typer.Argument(help="Where to start. Their hosts set the scope.")],
+    agent: Annotated[
+        Agent, typer.Option(help="Who chooses the next action. The code limits the options.")
+    ] = Agent.HEURISTIC,
+    model: Annotated[str | None, typer.Option(help="Model, instead of the default one.")] = None,
+    recording: Annotated[
+        Path | None,
+        typer.Option(help="File to replay with --agent recorded, or to save answers to."),
+    ] = None,
+    allow_host: Annotated[
+        list[str] | None,
+        typer.Option(help="Extra host the pages may contact: HOST, HOST:PORT or *.HOST."),
+    ] = None,
+    max_steps: Annotated[int, typer.Option(min=1)] = 40,
+    max_pages: Annotated[int, typer.Option(min=1)] = 20,
+    max_requests: Annotated[int, typer.Option(min=1)] = 500,
+    max_seconds: Annotated[float, typer.Option(min=1)] = 300,
+    rate: Annotated[float, typer.Option(min=0.01, help="Page and API requests per second.")] = 2,
+    keep_values: Annotated[
+        bool,
+        typer.Option("--keep-values", help="Store real values. Only for sites with test data."),
+    ] = False,
+    db: Database = Path("specglean.db"),
+) -> None:
+    """Explore a site without supervision and record the API requests it makes."""
+
+    async def run(store: Store) -> CaptureResult:
+        provider = _provider(agent, model, recording)
+        strategy = ModelStrategy(provider) if provider else HeuristicStrategy()
         options = CaptureOptions(
             urls=urls,
             allow_hosts=allow_host or [],
             limits=Limits(max_pages, max_requests, max_seconds, rate),
             keep_values=keep_values,
-            headed=headed,
+            strategy=strategy,
+            max_steps=max_steps,
         )
+        try:
+            result = await run_capture(options, store, _print_event)
+        finally:
+            if provider:
+                await provider.close()
+        if isinstance(strategy, ModelStrategy) and strategy.failures:
+            count = len(strategy.failures)
+            typer.echo(f"The heuristic replaced the model {count}x: {strategy.failures[-1]}")
+        return result
+
+    _run_session(run, db)
+
+
+def _provider(agent: Agent, model: str | None, recording: Path | None) -> LLMProvider | None:
+    if agent is Agent.HEURISTIC:
+        return None
+    return create_provider(ProviderName(agent.value), model=model, recording=recording)
+
+
+def _run_session(run: Callable[[Store], Coroutine[Any, Any, CaptureResult]], db: Path) -> None:
+    try:
         with Store.open(db) as store:
-            result = asyncio.run(run_capture(options, store, _print_event))
+            result = asyncio.run(run(store))
             typer.echo(f"\nSession {result.session_id}: {result.stop_reason}")
             _print_blocked(store, result.session_id)
-    except (ScopeError, StoreError) as error:
+    except (ScopeError, StoreError, LLMError) as error:
         raise typer.BadParameter(str(error)) from error
     if result.stop_reason is StopReason.REFUSED:
         typer.echo("The site refused the session, so it stopped. It will not be retried.", err=True)
@@ -103,6 +182,13 @@ def generate(
     ] = None,
     out: Annotated[Path, typer.Option(help="Folder for the generated files.")] = Path("out"),
     force: Annotated[bool, typer.Option("--force", help="Overwrite files from before.")] = False,
+    names_from: Annotated[
+        Agent, typer.Option(help="Model that may suggest operation names and descriptions.")
+    ] = Agent.HEURISTIC,
+    model: Annotated[str | None, typer.Option(help="Model, instead of the default one.")] = None,
+    recording: Annotated[
+        Path | None, typer.Option(help="File with recorded answers, or to save them to.")
+    ] = None,
     db: Database = Path("specglean.db"),
 ) -> None:
     """Write the OpenAPI document, the Python client and the MCP server of a session."""
@@ -119,6 +205,13 @@ def generate(
     if not api.endpoints:
         typer.echo("The session has no API endpoints.", err=True)
         raise typer.Exit(1)
+    if names_from is not Agent.HEURISTIC:
+        try:
+            api, problem = asyncio.run(_improve(api, _provider(names_from, model, recording)))
+        except LLMError as error:
+            raise typer.BadParameter(str(error)) from error
+        if problem:
+            typer.echo(f"Kept the automatic names: {problem}", err=True)
     files = render_all(api)
     existing = [name for name in files if (out / name).exists()]
     if existing and not force:
@@ -129,6 +222,15 @@ def generate(
         typer.echo(f"{out / name}")
     called = sum(endpoint.executed for endpoint in api.endpoints)
     typer.echo(f"{called} endpoints, {len(api.endpoints) - called} observed but not executed")
+
+
+async def _improve(api: Api, provider: LLMProvider | None) -> tuple[Api, str | None]:
+    if provider is None:
+        return api, None
+    try:
+        return await improve_names(api, provider)
+    finally:
+        await provider.close()
 
 
 def _describe(exchange: Exchange) -> str:
@@ -144,6 +246,8 @@ def _print_event(event: Event) -> None:
             typer.echo(f"page    {location}  [{error}]")
         case ExchangeRecorded(exchange):
             typer.echo(f"  {_describe(exchange)}")
+        case ActionChosen(step, kind, label, target, chosen_by, _):
+            typer.echo(f"{step:>4}    {kind} {label!r} on {target}  ({chosen_by})")
         case _:
             pass
 
