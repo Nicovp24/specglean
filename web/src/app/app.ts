@@ -92,7 +92,9 @@ export class App {
       await this.live.start({
         url: /^[a-z]+:\/\//i.test(url) ? url : `https://${url}`,
         agent: text('agent') as Agent,
-        allow_hosts: text('hosts').split(/[\s,]+/).filter(Boolean),
+        allow_hosts: text('hosts')
+          .split(/[\s,]+/)
+          .filter(Boolean),
         max_steps: Number(text('steps')),
         rate: Number(text('rate')),
       }),

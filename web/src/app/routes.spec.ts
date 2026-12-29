@@ -30,9 +30,12 @@ describe('toRows', () => {
 
 describe('tokenize', () => {
   it('loses no text', () => {
-    const source = 'def f(a: int = 3) -> None:\n    """Doc # not a comment"""\n    return "<b>"  # x\n';
+    const source =
+      'def f(a: int = 3) -> None:\n    """Doc # not a comment"""\n    return "<b>"  # x\n';
     const tokens = tokenize(source);
     expect(tokens.map((token) => token.text).join('')).toBe(source);
-    expect(tokens.filter((token) => token.kind === 'comment').map((token) => token.text)).toEqual(['# x']);
+    expect(tokens.filter((token) => token.kind === 'comment').map((token) => token.text)).toEqual([
+      '# x',
+    ]);
   });
 });

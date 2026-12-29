@@ -22,7 +22,8 @@
       <div class="sheet">
         <label>Steps <input name="steps" type="number" value="40" min="1" max="200" /></label>
         <label>
-          Requests per second <input name="rate" type="number" value="2" min="0.1" max="50" step="0.1" />
+          Requests per second
+          <input name="rate" type="number" value="2" min="0.1" max="50" step="0.1" />
         </label>
         <label class="wide">
           Other hosts it may contact
@@ -42,7 +43,9 @@
 </header>
 
 @if (!live.hasToken) {
-  <p class="notice" role="alert">Open the full address printed in the terminal. It carries the key to this page.</p>
+  <p class="notice" role="alert">
+    Open the full address printed in the terminal. It carries the key to this page.
+  </p>
 } @else if (problem() || snapshot().problem) {
   <p class="notice" role="alert">{{ problem() || snapshot().problem }}</p>
 }
@@ -63,7 +66,9 @@
       }
       @if (tab() !== 'Browser') {
         <span class="tools">
-          <button type="button" class="plain" (click)="copy()">{{ copied() ? 'Copied' : 'Copy' }}</button>
+          <button type="button" class="plain" (click)="copy()">
+            {{ copied() ? 'Copied' : 'Copy' }}
+          </button>
           <button type="button" class="plain" (click)="download()">Download</button>
           <button type="button" class="plain" (click)="downloadAll()">Download all</button>
         </span>
@@ -73,7 +78,13 @@
     <div class="view" [hidden]="tab() !== 'Browser'">
       <p class="where" [title]="snapshot().page">{{ snapshot().page || 'No page open' }}</p>
       <div class="screen">
-        <canvas #screen width="1280" height="800" role="img" aria-label="Live view of the explored page"></canvas>
+        <canvas
+          #screen
+          width="1280"
+          height="800"
+          role="img"
+          aria-label="Live view of the explored page"
+        ></canvas>
         @if (!hasFrame()) {
           <p class="empty">Enter a website you are allowed to explore. Its pages will show here.</p>
         }
@@ -89,14 +100,19 @@
       @if (history().length > 1) {
         <ol class="history" aria-label="Previous actions" tabindex="0">
           @for (entry of history(); track $index) {
-            <li [class.bad]="entry.kind === 'problem'">{{ entry.text }} <span>{{ entry.detail }}</span></li>
+            <li [class.bad]="entry.kind === 'problem'">
+              {{ entry.text }} <span>{{ entry.detail }}</span>
+            </li>
           }
         </ol>
       }
     </div>
 
     @if (tab() !== 'Browser') {
-      <pre class="code" tabindex="0"><code>@for (token of tokens(); track $index) {<span [class]="'token-' + token.kind">{{ token.text }}</span>}</code></pre>
+      <pre
+        class="code"
+        tabindex="0"
+      ><code>@for (token of tokens(); track $index) {<span [class]="'token-' + token.kind">{{ token.text }}</span>}</code></pre>
     }
   </section>
 
@@ -113,9 +129,21 @@
         <ul>
           @for (row of group.rows; track row.key) {
             <li class="route" [class.unseen]="!row.endpoint.executed">
-              <button type="button" [attr.aria-expanded]="opened().has(row.key)" (click)="toggle(row.key)">
-                <span class="method" [class.reads]="row.endpoint.executed">{{ row.endpoint.method }}</span>
-                <span class="path">@for (part of row.segments; track $index) {<span [class.shared]="part.shared">/<span [class.parameter]="part.parameter">{{ part.text }}</span></span>}</span>
+              <button
+                type="button"
+                [attr.aria-expanded]="opened().has(row.key)"
+                (click)="toggle(row.key)"
+              >
+                <span class="method" [class.reads]="row.endpoint.executed">{{
+                  row.endpoint.method
+                }}</span>
+                <span class="path">
+                  @for (part of row.segments; track $index) {
+                    <span [class.shared]="part.shared"
+                      >/<span [class.parameter]="part.parameter">{{ part.text }}</span></span
+                    >
+                  }
+                </span>
               </button>
               @if (opened().has(row.key)) {
                 <dl>
@@ -131,9 +159,8 @@
                   }
                   <dt>Seen</dt>
                   <dd>
-                    {{ row.endpoint.samples }} {{ row.endpoint.samples === 1 ? 'time' : 'times' }}{{
-                      row.endpoint.executed ? '' : ', blocked before it was sent'
-                    }}
+                    {{ row.endpoint.samples }} {{ row.endpoint.samples === 1 ? 'time' : 'times'
+                    }}{{ row.endpoint.executed ? '' : ', blocked before it was sent' }}
                   </dd>
                 </dl>
               }
@@ -142,7 +169,11 @@
         </ul>
       } @empty {
         <p class="empty">
-          {{ running() ? 'Listening for API requests.' : 'Endpoints are written down here as pages use them.' }}
+          {{
+            running()
+              ? 'Listening for API requests.'
+              : 'Endpoints are written down here as pages use them.'
+          }}
         </p>
       }
     </div>
@@ -151,7 +182,10 @@
         <summary>Blocked requests</summary>
         <ul>
           @for (row of snapshot().blocked; track $index) {
-            <li><span class="mono">{{ row.method }} {{ row.origin }}</span> {{ reason(row.reason) }}, {{ row.count }}x</li>
+            <li>
+              <span class="mono">{{ row.method }} {{ row.origin }}</span> {{ reason(row.reason) }},
+              {{ row.count }}x
+            </li>
           }
         </ul>
         @if (foreign()) {
