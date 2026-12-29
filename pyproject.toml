@@ -1,6 +1,6 @@
 [project]
 name = "specglean"
-version = "0.0.0"
+version = "0.1.0"
 description = "Infer an OpenAPI spec, a typed client and an MCP server from the requests a website makes."
 readme = "README.md"
 requires-python = ">=3.12"
