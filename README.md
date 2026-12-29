@@ -200,7 +200,7 @@ has not been run.
 | transit | 40 | Ollama | pending | pending | pending | pending | 0 |
 | transit | 40 | Gemini | pending | pending | pending | pending | 0 |
 
-Median, with the range when runs differ. Measured at commit 53daf46, de5d6fd.
+Median, with the range when runs differ. Measured at commit 366572d, 2d00707.
 <!-- benchmark:end -->
 
 How to read it:
