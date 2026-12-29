@@ -104,8 +104,8 @@ def _query(members: list[Exchange]) -> tuple[Parameter, ...]:
         schema = infer_parameter(values[name])
         if name in repeated:
             schema = Schema(types=("array",), items=schema, samples=present[name])
-        required = len(members) >= MIN_SAMPLES_FOR_REQUIRED and present[name] == len(members)
-        parameters.append(Parameter(name=name, schema_=schema, required=required))
+        always = len(members) >= MIN_SAMPLES_FOR_REQUIRED and present[name] == len(members)
+        parameters.append(Parameter(name=name, schema_=schema, required=False, always_sent=always))
     return tuple(parameters)
 
 

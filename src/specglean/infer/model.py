@@ -34,6 +34,8 @@ class Parameter(_Frozen):
     name: str
     schema_: Schema
     required: bool
+    always_sent: bool = False
+    """A query parameter present in every sample. That is a habit of the site, not a rule."""
 
 
 class ResponseModel(_Frozen):

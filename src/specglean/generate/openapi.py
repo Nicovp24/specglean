@@ -84,12 +84,15 @@ def _reason(status: int) -> str:
 
 
 def _parameter(parameter: Parameter, location: str, registry: Registry) -> Json:
-    return {
+    result: Json = {
         "name": parameter.name,
         "in": location,
         "required": parameter.required,
         "schema": _schema(parameter.schema_, Context(""), registry),
     }
+    if parameter.always_sent:
+        result["description"] = "Sent in every observed request, so it may be required."
+    return result
 
 
 def _schema(schema: Schema, context: Context, registry: Registry) -> Json:

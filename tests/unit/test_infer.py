@@ -147,9 +147,10 @@ def test_the_same_object_in_two_endpoints_shares_a_model() -> None:
 def test_query_parameters() -> None:
     api = infer_api([seen("/a?page=1&tag=x&tag=y", [1]), seen("/a?page=2", [1])])
     by_name = {parameter.name: parameter for parameter in api.endpoints[0].query}
-    assert by_name["page"].required
+    assert by_name["page"].always_sent
+    assert not by_name["page"].required
     assert by_name["page"].schema_.types == ("integer",)
-    assert not by_name["tag"].required
+    assert not by_name["tag"].always_sent
     assert by_name["tag"].schema_.types == ("array",)
 
 
