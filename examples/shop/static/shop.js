@@ -1,3 +1,5 @@
+import { drawing, room } from "/static/art.js";
+
 const view = document.querySelector("#view");
 
 /** Build an element; children are always inserted as text or nodes, never as HTML. */
@@ -25,12 +27,16 @@ function send(method, path, body) {
   });
 }
 
+const money = (value) => `${value.toFixed(2)} EUR`;
+
 function productGrid(products) {
   return el("ul", { class: "grid" }, ...products.map((product) =>
-    el("li", {},
+    el("li", { class: product.in_stock ? product.category : `${product.category} gone` },
+      el("div", { class: "tile" }, drawing(product.category, product.name)),
       el("a", { href: `/product/${product.id}` }, product.name),
-      el("span", {}, `${product.price} EUR`),
-      el("span", { class: "muted" }, product.in_stock ? "In stock" : "Sold out"))));
+      el("span", { class: "price" }, money(product.price)),
+      el("span", { class: "muted" }, product.in_stock ? "In stock" : "Sold out"),
+      ...(product.discount_percent ? [el("span", { class: "offer" }, `${product.discount_percent}% off`)] : []))));
 }
 
 function listing(category) {
@@ -59,7 +65,13 @@ function listing(category) {
 
 async function home() {
   const products = listing();
-  view.append(el("h1", {}, "Featured"));
+  view.append(
+    el("section", { class: "hero" },
+      el("div", {},
+        el("h1", {}, "Furniture for people who work from the kitchen table"),
+        el("p", {}, "Desks, chairs, lamps and shelves in six materials.")),
+      room()),
+    el("h2", {}, "Featured"));
   view.append(productGrid(await api("/products/featured")));
   view.append(el("h2", {}, "All products"), products.node);
   await products.refresh();
@@ -68,7 +80,7 @@ async function home() {
 async function category(slug) {
   const details = await api(`/categories/${encodeURIComponent(slug)}`);
   const products = listing(slug);
-  view.append(el("h1", {}, details.name), products.node);
+  view.append(el("h1", {}, details.name), el("p", { class: "lead" }, `${details.product_count} pieces in six materials`), products.node);
   await products.refresh();
 }
 
@@ -76,21 +88,37 @@ async function product(id) {
   // Page-load side effect: an explorer must block it without breaking the page.
   send("POST", "/views", { product_id: Number(id) }).catch(() => {});
   const details = await api(`/products/${encodeURIComponent(id)}`);
-  const reviews = el("ul");
+  const reviews = el("ul", { class: "reviews" });
   let cursor = null;
   const more = el("button", { type: "button", onclick: loadReviews }, "More reviews");
   async function loadReviews() {
     const page = await api(`/products/${encodeURIComponent(id)}/reviews${cursor ? `?cursor=${cursor}` : ""}`);
-    reviews.append(...page.items.map((review) => el("li", {}, `${review.rating}/5 ${review.comment}`)));
+    reviews.append(...page.items.map((review) => el("li", {},
+      el("span", { class: "stars", role: "img", "aria-label": `${review.rating} out of 5` },
+        "\u2605".repeat(review.rating), el("i", {}, "\u2605".repeat(5 - review.rating))),
+      review.comment)));
     cursor = page.next_cursor;
     more.hidden = !cursor;
   }
+  const { width_cm: width, height_cm: height, depth_cm: depth } = details.dimensions;
   view.append(
-    el("h1", {}, details.name),
-    el("p", {}, details.description),
-    el("p", {}, `${details.price} EUR`),
-    el("button", { type: "button", onclick: () => send("POST", "/cart/items", { product_id: details.id, quantity: 1 }) }, "Add to cart"),
-    el("button", { type: "button", onclick: () => send("DELETE", `/cart/items/${details.id}`) }, "Remove from cart"),
+    el("section", { class: "product" },
+      el("figure", { class: `tile ${details.category}` },
+        drawing(details.category, details.name),
+        el("figcaption", {},
+          el("span", { class: "width" }, `${width} cm`),
+          el("span", { class: "height" }, `${height} cm`))),
+      el("div", {},
+        el("h1", {}, details.name),
+        el("p", { class: "price" }, money(details.price)),
+        el("p", {}, details.description),
+        el("dl", {},
+          el("dt", {}, "Depth"), el("dd", {}, `${depth} cm`),
+          el("dt", {}, "Warranty"), el("dd", {}, details.warranty_months ? `${details.warranty_months} months` : "None"),
+          el("dt", {}, "Availability"), el("dd", {}, details.in_stock ? "In stock" : "Sold out")),
+        el("div", { class: "controls" },
+          el("button", { class: "main", type: "button", onclick: () => send("POST", "/cart/items", { product_id: details.id, quantity: 1 }) }, "Add to cart"),
+          el("button", { type: "button", onclick: () => send("DELETE", `/cart/items/${details.id}`) }, "Remove from cart")))),
     el("h2", {}, "Reviews"), reviews, more);
   await loadReviews();
 }
@@ -103,18 +131,18 @@ async function search() {
 
 async function stores() {
   const all = await api("/stores");
-  view.append(el("h1", {}, "Stores"), el("ul", {}, ...all.map((store) =>
+  view.append(el("h1", {}, "Stores"), el("ul", { class: "stores" }, ...all.map((store) =>
     el("li", {}, el("a", { href: `/store/${store.id}` }, store.city)))));
 }
 
 async function store(id) {
   const details = await api(`/stores/${encodeURIComponent(id)}`);
-  view.append(el("h1", {}, details.city), el("p", {}, details.phone));
+  view.append(el("h1", {}, details.city), el("p", { class: "lead" }, details.phone));
 }
 
 async function account() {
   const profile = await api("/profile");
-  view.append(el("h1", {}, "Account"), el("p", {}, profile.email));
+  view.append(el("h1", {}, "Account"), el("p", { class: "lead" }, profile.email));
 }
 
 async function staff() {
