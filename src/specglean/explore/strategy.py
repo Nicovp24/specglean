@@ -101,7 +101,7 @@ def _place(action: Action) -> str:
 
 
 def _path(route: str) -> list[str]:
-    return [part for part in route.split("/") if part]
+    return [part for part in route.replace("#", "/").split("/") if part]
 
 
 def _depth(route: str) -> int:

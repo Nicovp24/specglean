@@ -117,3 +117,15 @@ def test_headers_keep_names_only() -> None:
     assert custom_header_names(headers) == ["authorization", "x-api-key"]
     assert media_type_of("Application/JSON; charset=utf-8") == "application/json"
     assert media_type_of("nonsense") is None
+
+
+@pytest.mark.parametrize(
+    ("url", "route"),
+    [
+        ("https://a.test/product/7?x=1#reviews", "/product/{integer}"),
+        ("https://a.test/#/stops/7?day=2026-01-01", "/#/stops/{integer}"),
+        ("https://a.test/app#!/users/ana%40shopper.example", "/app#/users/{email}"),
+    ],
+)
+def test_routes_include_hash_routing(url: str, route: str) -> None:
+    assert Redactor().route(url) == route

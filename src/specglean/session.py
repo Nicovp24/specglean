@@ -148,16 +148,11 @@ class _Visit:
         exhausted = self.policy.budget.exhausted()
         return StopReason(exhausted) if exhausted else None
 
-    def _route(self, url: str) -> str:
-        location = self.redactor.location(url)
-        _, _, path = str(location).partition("://")[2].partition("/")
-        return f"/{path}"
-
     async def _open(
         self, page: Page, url: str, *, chosen_by_user: bool = False
     ) -> StopReason | None:
         location = self.redactor.location(url)
-        self.memory.opened(url, self._route(url))
+        self.memory.opened(url, self.redactor.route(url))
         try:
             response = await page.goto(url, wait_until="commit")
         except PlaywrightError as error:
@@ -199,7 +194,7 @@ class _Visit:
                 return StopReason.COMPLETED
             choice = await strategy.choose(
                 Observation(
-                    page=self._route(page.url),
+                    page=self.redactor.route(page.url),
                     actions=ranked,
                     endpoints=self._known(),
                     steps_left=max_steps - step + 1,
@@ -217,7 +212,9 @@ class _Visit:
             pending = any(item is not action and item in controls for item in ranked)
             if action.kind is not Kind.OPEN and page.url != url and pending:
                 self.memory.unfinished(url)
-                frontier.setdefault(url, Action(Kind.OPEN, "the previous page", self._route(url), url=url))
+                frontier.setdefault(
+                    url, Action(Kind.OPEN, "the previous page", self.redactor.route(url), url=url)
+                )
         return StopReason.MAX_STEPS
 
     async def _read(self, page: Page) -> list[Action]:
@@ -225,7 +222,7 @@ class _Visit:
             return await read_actions(
                 page,
                 in_scope=self.policy.scope.allows,
-                route=self._route,
+                route=self.redactor.route,
                 redact=self.redactor.label,
             )
         except PlaywrightError:

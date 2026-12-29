@@ -178,6 +178,18 @@ class Redactor:
             ],
         )
 
+    def route(self, url: str) -> str:
+        """Kind of page behind a URL, such as ``/product/{integer}``.
+
+        Fragments like ``#/orders/7`` are the route in some single-page sites, so they count.
+        """
+        _, _, path = str(self.location(url)).partition("://")[2].partition("/")
+        fragment = urlsplit(url).fragment.removeprefix("!")
+        if not fragment.startswith("/"):
+            return f"/{path}"
+        inner = self.location(f"http://fragment{fragment}")
+        return f"/{path}#{str(inner).removeprefix('http://fragment')}"
+
     def _segment(self, segment: str) -> Segment:
         text = unquote(segment)
         plain = _PLAIN_SEGMENT.fullmatch(text) and classify(text) is None
