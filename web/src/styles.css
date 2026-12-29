@@ -1,0 +1,27 @@
+@import '@fontsource-variable/schibsted-grotesk';
+@import '@fontsource-variable/source-code-pro';
+
+:root {
+  color-scheme: dark light;
+  --ground: light-dark(#e9edf3, #1b2230);
+  --surface: light-dark(#ffffff, #232c3d);
+  --sunken: light-dark(#dde3ec, #151b27);
+  --line: light-dark(#c5cedb, #364259);
+  --ink: light-dark(#1b2536, #e4e9f2);
+  --quiet: light-dark(#56637a, #9aa7bd);
+  --marker: light-dark(#ffd35c, #f2b33d);
+  --read: light-dark(#0b6e6a, #6fcac3);
+  --stop: light-dark(#a8401c, #f0936d);
+  --text: 'Schibsted Grotesk Variable', system-ui, sans-serif;
+  --code: 'Source Code Pro Variable', ui-monospace, monospace;
+  font: 400 14px/1.45 var(--text);
+  color: var(--ink);
+  background: var(--ground);
+}
+:root[data-theme='dark'] { color-scheme: dark; }
+:root[data-theme='light'] { color-scheme: light; }
+
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--marker); outline-offset: 1px; }

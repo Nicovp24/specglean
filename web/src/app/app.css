@@ -1,0 +1,100 @@
+:host { display: grid; grid-template-rows: auto auto minmax(0, 1fr); height: 100dvh; }
+h1, h2, h3, p, ul, ol, dl, dd { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+
+header { display: flex; align-items: center; gap: 1rem; padding: 0.6rem 1rem; }
+h1 { font-size: 1.05rem; font-weight: 750; letter-spacing: -0.02em; }
+form { display: flex; flex: 1; gap: 0.5rem; align-items: center; }
+input, select { height: 2rem; padding: 0 0.6rem; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); }
+input::placeholder { color: var(--quiet); }
+.address { flex: 1; min-width: 8rem; font-family: var(--code); }
+button { cursor: pointer; }
+button:disabled { cursor: default; opacity: 0.55; }
+.go, .halt { height: 2rem; padding: 0 1.1rem; border: 0; border-radius: 4px; font-weight: 650; }
+.go { background: var(--ink); color: var(--ground); }
+.halt { background: var(--stop); color: var(--ground); }
+.plain { padding: 0.2rem 0.4rem; border: 0; background: none; color: var(--quiet); }
+.plain:hover { color: var(--ink); }
+
+.options { position: relative; }
+.options summary { padding: 0.3rem 0.4rem; cursor: pointer; color: var(--quiet); }
+.sheet { position: absolute; z-index: 2; right: 0; top: 2.2rem; width: 21rem; display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; padding: 0.9rem; border: 1px solid var(--line); border-radius: 4px; background: var(--surface); box-shadow: 0 6px 20px rgb(0 0 0 / 0.28); }
+.sheet label { display: grid; gap: 0.25rem; align-content: end; color: var(--quiet); }
+.sheet input { width: 100%; color: var(--ink); background: var(--ground); }
+.sheet .wide { grid-column: 1 / -1; }
+
+.notice { grid-row: 2; margin: 0 1rem 0.6rem; padding: 0.5rem 0.75rem; border-left: 3px solid var(--stop); background: var(--surface); }
+main { grid-row: 3; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(20rem, 1fr); }
+section { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+
+.stage { padding: 0 1rem 1rem; }
+.tabs { display: flex; gap: 0.15rem; }
+.tabs [role='tab'] { padding: 0.4rem 0.8rem; border: 0; border-radius: 4px 4px 0 0; background: none; color: var(--quiet); }
+.tabs [aria-selected='true'] { background: var(--sunken); color: var(--ink); font-weight: 600; }
+.tools { margin-left: auto; align-self: center; }
+
+.view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.view[hidden] { display: none; }
+.where { padding: 0.4rem 0.8rem; background: var(--sunken); font-family: var(--code); font-size: 0.86rem; color: var(--quiet); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.screen { position: relative; flex: 0 1 auto; min-height: 0; background: var(--sunken); display: grid; justify-items: center; }
+canvas { display: block; max-width: 100%; max-height: 100%; min-height: 0; aspect-ratio: 16 / 10; }
+.screen .empty { position: absolute; inset: 0; display: grid; place-items: center; }
+.empty { padding: 1rem; color: var(--quiet); text-wrap: balance; }
+.now { padding: 0.6rem 0.1rem 0.3rem; min-height: 2.4rem; display: flex; gap: 0.75rem; align-items: baseline; }
+.now strong { font-weight: 650; flex: none; max-width: 60%; }
+.now span { color: var(--quiet); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.history { flex: 1 1 4rem; min-height: 0; overflow: auto; color: var(--quiet); font-size: 0.93rem; }
+.history .bad { color: var(--stop); }
+
+.code { flex: 1; margin: 0; padding: 0.9rem; overflow: auto; background: var(--sunken); font: 0.89rem/1.5 var(--code); tab-size: 4; }
+.code code { font: inherit; }
+.token-string { color: var(--read); }
+.token-keyword { font-weight: 650; }
+.token-comment { color: var(--quiet); }
+.token-number { color: var(--stop); }
+
+.notes { background: var(--surface); border-left: 1px solid var(--line); border-top: 1px solid var(--line); }
+h2 { padding: 0.8rem 1rem 0.5rem; font-size: 1.35rem; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+h2 span { font-size: 0.93rem; font-weight: 400; letter-spacing: 0; color: var(--quiet); }
+h3 { padding: 0.35rem 1rem; font-size: 0.86rem; font-weight: 400; color: var(--quiet); }
+.scroll { flex: 1; min-height: 0; overflow: auto; padding-bottom: 1rem; }
+
+/* A stroke of marker over each new route: the one animation that matters. */
+.route { background: linear-gradient(var(--marker), var(--marker)) no-repeat 0 0 / 0% 100%; animation: mark 1.9s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.route > button, .route .method { animation: ink 1.9s; }
+@keyframes mark {
+  0% { background-size: 0% 100%; }
+  22%, 60% { background-size: 100% 100%; background-position: 0 0; }
+  61% { background-position: 100% 0; background-size: 100% 100%; }
+  100% { background-position: 100% 0; background-size: 0% 100%; }
+}
+/* On the marker, text needs dark ink in both themes. */
+@keyframes ink { 18%, 61% { color: #1b2230; } 72%, 100% { color: inherit; } }
+.route > button { width: 100%; display: flex; gap: 0.75rem; padding: 0.28rem 1rem; border: 0; background: none; text-align: left; font: 0.93rem/1.45 var(--code); }
+.route > button:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.method { flex: none; width: 4rem; font-weight: 600; }
+.reads { color: var(--read); }
+.path { min-width: 0; overflow-wrap: anywhere; }
+.shared { opacity: 0.5; }
+.parameter { font-weight: 700; }
+.unseen .path { text-decoration: line-through; text-decoration-thickness: 1px; }
+.route dl { display: grid; grid-template-columns: 4rem 1fr; gap: 0.15rem 0.75rem; padding: 0.2rem 1rem 0.7rem; background: var(--surface); }
+dt { color: var(--quiet); }
+.mono, .route .mono { font-family: var(--code); font-size: 0.89rem; overflow-wrap: anywhere; }
+
+.blocked { border-top: 1px solid var(--line); padding: 0.6rem 1rem; max-height: 35%; overflow: auto; }
+.blocked summary { cursor: pointer; color: var(--stop); }
+.blocked li, .blocked p { padding-top: 0.3rem; color: var(--quiet); }
+
+@media (prefers-reduced-motion: reduce) {
+  .route, .route > button, .route .method { animation: none; }
+}
+@media (max-width: 860px) {
+  :host { height: auto; min-height: 100dvh; }
+  header, form { flex-wrap: wrap; }
+  .address { flex-basis: 100%; }
+  main { grid-template-columns: minmax(0, 1fr); }
+  .history { max-height: 8rem; }
+  .code { max-height: 70dvh; }
+  .sheet { right: auto; left: 0; width: min(21rem, 85vw); }
+}
