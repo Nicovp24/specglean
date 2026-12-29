@@ -1,197 +1,333 @@
-<header>
-  <h1>specglean</h1>
-  <form (submit)="start($event)">
-    <input
-      class="address"
-      name="url"
-      aria-label="Website address"
-      placeholder="https://example.com"
-      required
-      spellcheck="false"
-      autocomplete="off"
-      [value]="snapshot().url"
-      [disabled]="running()"
-    />
-    <select name="agent" aria-label="Who chooses the next action" [disabled]="running()">
-      <option value="heuristic">Heuristic</option>
-      <option value="ollama">Ollama</option>
-      <option value="gemini">Gemini</option>
-    </select>
-    <details class="options">
-      <summary>Limits</summary>
-      <div class="sheet">
-        <label>Steps <input name="steps" type="number" value="40" min="1" max="200" /></label>
-        <label>
-          Requests per second
-          <input name="rate" type="number" value="2" min="0.1" max="50" step="0.1" />
-        </label>
-        <label class="wide">
-          Other hosts it may contact
-          <input name="hosts" placeholder="cdn.example.com, *.example.com" spellcheck="false" />
-        </label>
+@if (idle()) {
+  <main class="start">
+    <section class="ask">
+      <p class="name">specglean</p>
+      <div>
+        <h1>Point it at a website. Get its API.</h1>
+        <form (submit)="start($event)">
+          <div class="bar">
+            <input
+              class="address"
+              name="url"
+              aria-label="Website address"
+              placeholder="https://example.com"
+              required
+              spellcheck="false"
+              autocomplete="off"
+            />
+            <button class="go" [disabled]="!live.connected()">Explore</button>
+          </div>
+          <ng-container [ngTemplateOutlet]="problems" />
+          <fieldset>
+            <legend>Who chooses the next click</legend>
+            <label>
+              <input type="radio" name="agent" value="heuristic" checked />
+              <strong>Heuristic</strong>
+              <span>Fixed rules. The fastest, and it needs no model.</span>
+            </label>
+            <label>
+              <input type="radio" name="agent" value="ollama" />
+              <strong>Ollama</strong>
+              <span>A model on this computer. Private, but slower.</span>
+            </label>
+            <label>
+              <input type="radio" name="agent" value="gemini" />
+              <strong>Gemini</strong>
+              <span>Google's model. Needs a key and sends it page labels.</span>
+            </label>
+          </fieldset>
+          <div class="limits">
+            <label>Steps <input name="steps" type="number" value="40" min="1" max="200" /></label>
+            <label>
+              Requests per second
+              <input name="rate" type="number" value="2" min="0.1" max="50" step="0.1" />
+            </label>
+            <label class="wide">
+              Other hosts it may contact
+              <input name="hosts" placeholder="cdn.example.com" spellcheck="false" />
+            </label>
+          </div>
+        </form>
       </div>
-    </details>
-    @if (running()) {
-      <button type="button" class="halt" (click)="stop()">Stop</button>
-    } @else {
-      <button class="go" [disabled]="!live.connected()">Explore</button>
-    }
-  </form>
-  <button type="button" class="plain" (click)="switchTheme()">
-    {{ dark() ? 'Light' : 'Dark' }} theme
-  </button>
-</header>
-
-@if (!live.hasToken) {
-  <p class="notice" role="alert">
-    Open the full address printed in the terminal. It carries the key to this page.
-  </p>
-} @else if (problem() || snapshot().problem) {
-  <p class="notice" role="alert">{{ problem() || snapshot().problem }}</p>
-}
-
-<main>
-  <section class="stage" aria-label="Browser and generated files">
-    <div class="tabs" role="tablist" tabindex="-1" (keydown)="moveTab($event)">
-      @for (name of tabs(); track name) {
-        <button
-          type="button"
-          role="tab"
-          [attr.aria-selected]="name === tab()"
-          [tabindex]="name === tab() ? 0 : -1"
-          (click)="select(name)"
-        >
-          {{ name }}
-        </button>
-      }
-      @if (tab() !== 'Browser') {
-        <span class="tools">
-          <button type="button" class="plain" (click)="copy()">
-            {{ copied() ? 'Copied' : 'Copy' }}
-          </button>
-          <button type="button" class="plain" (click)="download()">Download</button>
-          <button type="button" class="plain" (click)="downloadAll()">Download all</button>
-        </span>
-      }
-    </div>
-
-    <div class="view" [hidden]="tab() !== 'Browser'">
-      <p class="where" [title]="snapshot().page">{{ snapshot().page || 'No page open' }}</p>
-      <div class="screen">
-        <canvas
-          #screen
-          width="1280"
-          height="800"
-          role="img"
-          aria-label="Live view of the explored page"
-        ></canvas>
-        @if (!hasFrame()) {
-          <p class="empty">Enter a website you are allowed to explore. Its pages will show here.</p>
-        }
-      </div>
-      <p class="now" aria-live="polite">
-        @if (running()) {
-          <strong>{{ step()?.text ?? 'Opening the page' }}</strong>
-          <span>{{ step()?.detail }}</span>
-        } @else {
-          <strong>{{ ending() }}</strong>
-        }
+      <p class="promise">
+        It only reads. It never buys, deletes or signs in, and it follows robots.txt. Explore sites
+        that you own or are allowed to explore.
       </p>
-      @if (history().length > 1) {
-        <ol class="history" aria-label="Previous actions" tabindex="0">
-          @for (entry of history(); track $index) {
-            <li [class.bad]="entry.kind === 'problem'">
-              {{ entry.text }} <span>{{ entry.detail }}</span>
-            </li>
+    </section>
+    <section class="sample" aria-label="Example of a result">
+      <button type="button" class="plain" (click)="switchTheme()">
+        {{ dark() ? 'Light' : 'Dark' }} theme
+      </button>
+      <ul>
+        @for (line of sample; track line.path; let i = $index) {
+          <li [class.unseen]="line.method !== 'GET'" [style.--order]="i">
+            <span class="method" [class.reads]="line.method === 'GET'">{{ line.method }}</span>
+            <span class="path"
+              ><span class="shared">{{ line.shared }}</span
+              >{{ line.path }}</span
+            >
+          </li>
+        }
+      </ul>
+      <p>
+        An example of what it writes down. At the end you get an OpenAPI document, a Python client
+        and an MCP server.
+      </p>
+    </section>
+  </main>
+} @else {
+  <header>
+    <p class="name">specglean</p>
+    <form (submit)="start($event)">
+      <input
+        class="address"
+        name="url"
+        aria-label="Website address"
+        placeholder="https://example.com"
+        required
+        spellcheck="false"
+        autocomplete="off"
+        [value]="snapshot().url"
+        [disabled]="running()"
+      />
+      <select name="agent" aria-label="Who chooses the next action" [disabled]="running()">
+        @for (agent of agents; track agent.value) {
+          <option [value]="agent.value" [selected]="agent.value === snapshot().agent">
+            {{ agent.label }}
+          </option>
+        }
+      </select>
+      <details class="options">
+        <summary>Limits</summary>
+        <div class="sheet">
+          <label>Steps <input name="steps" type="number" value="40" min="1" max="200" /></label>
+          <label>
+            Requests per second
+            <input name="rate" type="number" value="2" min="0.1" max="50" step="0.1" />
+          </label>
+          <label class="wide">
+            Other hosts it may contact
+            <input name="hosts" placeholder="cdn.example.com, *.example.com" spellcheck="false" />
+          </label>
+        </div>
+      </details>
+      @if (running()) {
+        <button type="button" class="halt" (click)="stop()">Stop</button>
+      } @else {
+        <button class="go" [disabled]="!live.connected()">Explore</button>
+      }
+    </form>
+    <button type="button" class="plain" (click)="switchTheme()">
+      {{ dark() ? 'Light' : 'Dark' }} theme
+    </button>
+  </header>
+  <ng-container [ngTemplateOutlet]="problems" />
+  <main>
+    <section class="stage" aria-label="Browser and generated files">
+      <div class="tabs" role="tablist" tabindex="-1" (keydown)="moveTab($event)">
+        @for (name of tabs(); track name) {
+          <button
+            type="button"
+            role="tab"
+            [attr.aria-selected]="name === tab()"
+            [tabindex]="name === tab() ? 0 : -1"
+            (click)="select(name)"
+          >
+            {{ name }}
+          </button>
+        }
+        @if (tab() !== 'Browser') {
+          <span class="tools">
+            <button type="button" class="plain" (click)="copy()">
+              {{ copied() ? 'Copied' : 'Copy' }}
+            </button>
+            <button type="button" class="plain" (click)="download()">Download</button>
+          </span>
+        }
+      </div>
+
+      <div class="view" [hidden]="tab() !== 'Browser'">
+        <p class="where" [title]="snapshot().page">
+          <span class="light" [class.on]="running()"></span>
+          <span class="page">{{ snapshot().page || 'Opening' }}</span>
+        </p>
+        <div class="screen">
+          <canvas
+            #screen
+            width="1280"
+            height="800"
+            role="img"
+            aria-label="Live view of the explored page"
+          ></canvas>
+          @if (!hasFrame()) {
+            <p class="empty">
+              {{
+                running()
+                  ? 'Starting the browser'
+                  : 'This session is over. The next one will show here.'
+              }}
+            </p>
           }
-        </ol>
-      }
-    </div>
-
-    @if (tab() !== 'Browser') {
-      <pre
-        class="code"
-        tabindex="0"
-      ><code>@for (token of tokens(); track $index) {<span [class]="'token-' + token.kind">{{ token.text }}</span>}</code></pre>
-    }
-  </section>
-
-  <section class="notes" aria-labelledby="notes-title">
-    <h2 id="notes-title">
-      {{ called() }} {{ called() === 1 ? 'endpoint' : 'endpoints' }}
-      @if (observed()) {
-        <span>and {{ observed() }} seen but not called</span>
-      }
-    </h2>
-    <div class="scroll" tabindex="0" role="region" aria-label="Discovered endpoints">
-      @for (group of origins(); track group.origin) {
-        <h3>{{ group.origin }}</h3>
-        <ul>
-          @for (row of group.rows; track row.key) {
-            <li class="route" [class.unseen]="!row.endpoint.executed">
-              <button
-                type="button"
-                [attr.aria-expanded]="opened().has(row.key)"
-                (click)="toggle(row.key)"
+        </div>
+        <div class="now">
+          <p aria-live="polite">
+            @if (running()) {
+              <strong>{{ step()?.text ?? 'Opening the page' }}</strong>
+              <span>{{ step()?.detail }}</span>
+            } @else {
+              <strong>{{ ending() }}</strong>
+            }
+          </p>
+          <p class="count">
+            {{ taken() }}{{ running() ? ' of ' + snapshot().max_steps : '' }} steps
+          </p>
+        </div>
+        <div class="marks" aria-hidden="true">
+          @for (mark of marks(); track $index) {
+            <i
+              [class.hit]="mark.found > 0"
+              [class.left]="mark.found < 0"
+              [style.height.%]="height(mark.found)"
+              [title]="mark.text"
+            ></i>
+          }
+        </div>
+        <ol class="history" aria-label="Actions, newest first" tabindex="0">
+          @for (entry of history(); track history().length - $index) {
+            <li [class.bad]="entry.kind === 'problem'">
+              <span class="number">{{ entry.number }}</span>
+              <span class="what"
+                >{{ entry.text }} <small>{{ entry.detail }}</small></span
               >
-                <span class="method" [class.reads]="row.endpoint.executed">{{
-                  row.endpoint.method
-                }}</span>
-                <span class="path">
-                  @for (part of row.segments; track $index) {
-                    <span [class.shared]="part.shared"
-                      >/<span [class.parameter]="part.parameter">{{ part.text }}</span></span
-                    >
-                  }
-                </span>
-              </button>
-              @if (opened().has(row.key)) {
-                <dl>
-                  <dt>Name</dt>
-                  <dd class="mono">{{ row.endpoint.name }}</dd>
-                  @if (row.endpoint.query.length) {
-                    <dt>Query</dt>
-                    <dd class="mono">{{ row.endpoint.query.join(', ') }}</dd>
-                  }
-                  @if (row.endpoint.fields.length) {
-                    <dt>{{ row.endpoint.executed ? 'Returns' : 'Sends' }}</dt>
-                    <dd class="mono">{{ row.endpoint.fields.join(', ') }}</dd>
-                  }
-                  <dt>Seen</dt>
-                  <dd>
-                    {{ row.endpoint.samples }} {{ row.endpoint.samples === 1 ? 'time' : 'times'
-                    }}{{ row.endpoint.executed ? '' : ', blocked before it was sent' }}
-                  </dd>
-                </dl>
+              @if (entry.found) {
+                <b>{{ entry.found }} new</b>
               }
             </li>
           }
-        </ul>
-      } @empty {
-        <p class="empty">
-          {{
-            running()
-              ? 'Listening for API requests.'
-              : 'Endpoints are written down here as pages use them.'
-          }}
-        </p>
+        </ol>
+      </div>
+
+      @if (tab() !== 'Browser') {
+        <pre
+          class="code"
+          tabindex="0"
+        ><code>@for (token of tokens(); track $index) {<span [class]="'token-' + token.kind">{{ token.text }}</span>}</code></pre>
       }
-    </div>
-    @if (snapshot().blocked.length) {
-      <details class="blocked">
-        <summary>Blocked requests</summary>
-        <ul>
-          @for (row of snapshot().blocked; track $index) {
-            <li>
-              <span class="mono">{{ row.method }} {{ row.origin }}</span> {{ reason(row.reason) }},
-              {{ row.count }}x
-            </li>
+    </section>
+
+    <section class="notes" aria-labelledby="notes-title">
+      <div class="summary">
+        <h2 id="notes-title">
+          <strong>{{ called() }}</strong> {{ called() === 1 ? 'endpoint' : 'endpoints' }}
+        </h2>
+        <p>
+          @if (observed()) {
+            {{ observed() }} more seen but not called.
           }
-        </ul>
-        @if (foreign()) {
-          <p>If the page looks broken, allow the host it needs under Limits.</p>
+          {{ snapshot().requests }} requests read, {{ blockedCount() }} blocked.
+        </p>
+      </div>
+      <div class="scroll" tabindex="0" role="region" aria-label="Discovered endpoints">
+        @for (group of origins(); track group.origin) {
+          <h3>{{ group.origin }}</h3>
+          <ul>
+            @for (row of group.rows; track row.key) {
+              <li class="route" [class.unseen]="!row.endpoint.executed">
+                <button
+                  type="button"
+                  [attr.aria-expanded]="opened().has(row.key)"
+                  (click)="toggle(row.key)"
+                >
+                  <span class="method" [class.reads]="row.endpoint.executed">{{
+                    row.endpoint.method
+                  }}</span>
+                  <span class="path">
+                    @for (part of row.segments; track $index) {
+                      <span [class.shared]="part.shared"
+                        >/<span [class.parameter]="part.parameter">{{ part.text }}</span></span
+                      >
+                    }
+                  </span>
+                  @if (row.endpoint.fields.length) {
+                    <span class="size"
+                      >{{ row.endpoint.fields.length }}
+                      {{ row.endpoint.fields.length === 1 ? 'field' : 'fields' }}</span
+                    >
+                  }
+                </button>
+                @if (opened().has(row.key)) {
+                  <dl>
+                    <dt>Name</dt>
+                    <dd class="mono">{{ row.endpoint.name }}</dd>
+                    @if (row.endpoint.query.length) {
+                      <dt>Query</dt>
+                      <dd class="mono">{{ row.endpoint.query.join(', ') }}</dd>
+                    }
+                    @if (row.endpoint.fields.length) {
+                      <dt>{{ row.endpoint.executed ? 'Returns' : 'Sends' }}</dt>
+                      <dd class="mono">{{ row.endpoint.fields.join(', ') }}</dd>
+                    }
+                    <dt>Seen</dt>
+                    <dd>
+                      {{ row.endpoint.samples }} {{ row.endpoint.samples === 1 ? 'time' : 'times'
+                      }}{{ row.endpoint.executed ? '' : ', blocked before it was sent' }}
+                    </dd>
+                  </dl>
+                }
+              </li>
+            }
+          </ul>
+        } @empty {
+          <p class="empty">
+            {{ running() ? 'Listening for API requests.' : 'No page used a JSON API.' }}
+          </p>
         }
-      </details>
-    }
-  </section>
-</main>
+      </div>
+      @if (snapshot().blocked.length) {
+        <details class="blocked">
+          <summary>Blocked requests</summary>
+          <ul>
+            @for (row of snapshot().blocked; track $index) {
+              <li>
+                <span class="mono">{{ row.method }} {{ row.origin }}</span>
+                {{ reason(row.reason) }}, {{ row.count }}x
+              </li>
+            }
+          </ul>
+          @if (foreign()) {
+            <p>If the page looks broken, allow the host it needs under Limits.</p>
+          }
+        </details>
+      }
+      @if (files().length) {
+        <div class="deliver">
+          <ul>
+            @for (file of files(); track file.name) {
+              <li>
+                <button
+                  type="button"
+                  [class.current]="file.name === tab()"
+                  (click)="select(file.name)"
+                >
+                  <strong>{{ file.name }}</strong>
+                  <span>{{ file.about }}</span>
+                </button>
+              </li>
+            }
+          </ul>
+          <button type="button" class="go" (click)="downloadAll()">Download all</button>
+        </div>
+      }
+    </section>
+  </main>
+}
+
+<ng-template #problems>
+  @if (!live.hasToken) {
+    <p class="notice" role="alert">
+      Open the full address printed in the terminal. It carries the key to this page.
+    </p>
+  } @else if (problem() || snapshot().problem) {
+    <p class="notice" role="alert">{{ problem() || snapshot().problem }}</p>
+  }
+</ng-template>

@@ -16,6 +16,8 @@ export interface LogEntry {
   readonly kind: 'step' | 'page' | 'problem';
   readonly text: string;
   readonly detail: string;
+  /** Endpoints first seen after this entry and before the next one. */
+  readonly found: number;
 }
 
 export interface Blocked {
@@ -30,6 +32,8 @@ export interface Snapshot {
   readonly status: Status;
   readonly url: string;
   readonly agent: string;
+  readonly max_steps: number;
+  readonly requests: number;
   readonly stop_reason: string;
   readonly problem: string;
   readonly page: string;
@@ -51,6 +55,8 @@ export const EMPTY: Snapshot = {
   status: 'idle',
   url: '',
   agent: '',
+  max_steps: 0,
+  requests: 0,
   stop_reason: '',
   problem: '',
   page: '',

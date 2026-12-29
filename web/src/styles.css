@@ -3,15 +3,16 @@
 
 :root {
   color-scheme: dark light;
-  --ground: light-dark(#e9edf3, #1b2230);
-  --surface: light-dark(#ffffff, #232c3d);
-  --sunken: light-dark(#dde3ec, #151b27);
-  --line: light-dark(#c5cedb, #364259);
+  --ground: light-dark(#e8ecf2, #171d2a);
+  --surface: light-dark(#ffffff, #202838);
+  --sunken: light-dark(#dae1eb, #10151f);
+  --line: light-dark(#c3ccd9, #35415a);
   --ink: light-dark(#1b2536, #e4e9f2);
   --quiet: light-dark(#56637a, #9aa7bd);
   --marker: light-dark(#ffd35c, #f2b33d);
   --read: light-dark(#0b6e6a, #6fcac3);
   --stop: light-dark(#a8401c, #f0936d);
+  --on-marker: #1b2230;
   --text: 'Schibsted Grotesk Variable', system-ui, sans-serif;
   --code: 'Source Code Pro Variable', ui-monospace, monospace;
   font: 400 14px/1.45 var(--text);
