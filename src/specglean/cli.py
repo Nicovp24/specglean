@@ -10,6 +10,8 @@ import typer
 
 from specglean.capture.events import Event, ExchangeRecorded, PageFailed, PageVisited
 from specglean.capture.model import Exchange
+from specglean.generate import render_all
+from specglean.infer import infer_api
 from specglean.policy import Limits, ScopeError
 from specglean.session import CaptureOptions, StopReason, run_capture
 from specglean.store import Store, StoreError
@@ -92,6 +94,41 @@ def show(
             _print_blocked(store, row.id)
     except StoreError as error:
         raise typer.BadParameter(str(error)) from error
+
+
+@app.command()
+def generate(
+    session: Annotated[
+        int | None, typer.Argument(help="Session id; the latest one if omitted.")
+    ] = None,
+    out: Annotated[Path, typer.Option(help="Folder for the generated files.")] = Path("out"),
+    force: Annotated[bool, typer.Option("--force", help="Overwrite files from before.")] = False,
+    db: Database = Path("specglean.db"),
+) -> None:
+    """Write the OpenAPI document, the Python client and the MCP server of a session."""
+    if not db.is_file():
+        raise typer.BadParameter(f"{db} does not exist")
+    try:
+        with Store.open(db) as store:
+            session_id = session if session is not None else store.latest_session()
+            if session_id is None or store.session(session_id) is None:
+                raise typer.BadParameter("session not found")
+            api = infer_api(store.exchanges(session_id))
+    except StoreError as error:
+        raise typer.BadParameter(str(error)) from error
+    if not api.endpoints:
+        typer.echo("The session has no API endpoints.", err=True)
+        raise typer.Exit(1)
+    files = render_all(api)
+    existing = [name for name in files if (out / name).exists()]
+    if existing and not force:
+        raise typer.BadParameter(f"{out} already has {', '.join(existing)}; use --force")
+    out.mkdir(parents=True, exist_ok=True)
+    for name, content in files.items():
+        (out / name).write_text(content, encoding="utf-8", newline="\n")
+        typer.echo(f"{out / name}")
+    called = sum(endpoint.executed for endpoint in api.endpoints)
+    typer.echo(f"{called} endpoints, {len(api.endpoints) - called} observed but not executed")
 
 
 def _describe(exchange: Exchange) -> str:
