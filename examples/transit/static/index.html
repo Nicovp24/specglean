@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Example transit</title>
+    <link rel="icon" href="data:," />
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; margin: 0 auto; max-width: 50rem; padding: 1rem; }
+      nav { display: flex; gap: 1.5rem; border-bottom: 1px solid #999; padding-bottom: 0.5rem; }
+      li { padding: 1rem 0; }
+      [aria-selected='true'] { font-weight: 700; }
+    </style>
+  </head>
+  <body>
+    <nav><a href="#/lines">Lines</a><a href="#/stops">Stops</a><a href="#/alerts">Alerts</a><a href="#/journey">Journeys</a></nav>
+    <p id="status"></p>
+    <main></main>
+    <script type="module" src="/static/transit.js"></script>
+  </body>
+</html>
