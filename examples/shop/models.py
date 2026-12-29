@@ -18,6 +18,11 @@ Money = Annotated[
 ]
 """A number that reaches the wire as 25 or 25.5, as many real APIs do."""
 
+Omitted = Annotated[int | None, WithJsonSchema({"type": "integer"})]
+"""Left out of the response instead of being null."""
+
+Email = Annotated[str, WithJsonSchema({"type": "string", "format": "email"})]
+
 
 class Category(BaseModel):
     slug: str
@@ -45,7 +50,7 @@ class ProductDetail(ProductSummary):
     tags: list[str]
     created_at: datetime
     dimensions: Dimensions
-    warranty_months: int | None = Field(
+    warranty_months: Omitted = Field(
         default=None, description="Omitted from the response when there is no warranty."
     )
 
@@ -61,7 +66,7 @@ class Review(BaseModel):
     id: int
     rating: int
     comment: str
-    author_email: str
+    author_email: Email
     verified: bool
 
 
@@ -83,7 +88,7 @@ class Store(BaseModel):
 
 
 class Profile(BaseModel):
-    email: str
+    email: Email
     access_token: str
 
 

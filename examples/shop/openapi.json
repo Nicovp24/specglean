@@ -171,16 +171,9 @@
             "type": "array"
           },
           "warranty_months": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
             "description": "Omitted from the response when there is no warranty.",
-            "title": "Warranty Months"
+            "title": "Warranty Months",
+            "type": "integer"
           }
         },
         "required": [
@@ -295,6 +288,7 @@
             "type": "string"
           },
           "email": {
+            "format": "email",
             "title": "Email",
             "type": "string"
           }
@@ -309,6 +303,7 @@
       "Review": {
         "properties": {
           "author_email": {
+            "format": "email",
             "title": "Author Email",
             "type": "string"
           },
