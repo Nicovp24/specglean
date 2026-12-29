@@ -141,3 +141,18 @@ async def test_naming_survives_a_broken_model() -> None:
     same, problem = await improve_names(api, Script("x", "x"))
     assert same == api
     assert problem
+
+
+async def test_long_lists_are_named_in_batches() -> None:
+    api = infer_api([seen(f"/{chr(97 + n)}", {f"f{n}": 1}) for n in range(14)])
+
+    def answer(number: int) -> str:
+        item = Suggestion(endpoint=number, name=f"get_number_{number}", description="A number.")
+        return Suggestions(endpoints=[item]).model_dump_json()
+
+    provider = Script(answer(1), answer(14))
+    improved, problem = await improve_names(api, provider)
+    assert problem is None
+    assert len(provider.prompts) == 2
+    assert improved.endpoints[0].name == "get_number_1"
+    assert improved.endpoints[13].name == "get_number_14"

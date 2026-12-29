@@ -14,7 +14,7 @@ class OllamaProvider:
         model: str,
         *,
         base_url: str = "http://127.0.0.1:11434",
-        context: int = 8192,
+        context: int = 4096,
         max_calls: int = 200,
         transport: httpx2.AsyncBaseTransport | None = None,
     ) -> None:
@@ -45,7 +45,7 @@ class OllamaProvider:
                 "temperature": 0,
                 "seed": 0,
                 "num_ctx": self._context,
-                "num_predict": 1500,
+                "num_predict": 1200,
             },
         }
         answer = await self._api.post("/api/chat", body)

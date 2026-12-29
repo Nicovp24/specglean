@@ -11,7 +11,8 @@ from specglean.llm import LLMError, LLMProvider, ask
 
 _NAME = re.compile(r"[a-z][a-z0-9]*(_[a-z0-9]+)+")
 _DESCRIPTION = re.compile(r"[\w ,.'()/-]{5,140}")
-MAX_ENDPOINTS = 40
+BATCH = 12
+"""Endpoints per question, so that question and answer fit in a small context."""
 
 
 class Suggestion(BaseModel):
@@ -39,11 +40,13 @@ async def improve_names(api: Api, provider: LLMProvider) -> tuple[Api, str | Non
     """Return the API with accepted suggestions, and the problem if the model failed."""
     if not api.endpoints:
         return api, None
-    try:
-        answer = await ask(provider, _SYSTEM, _prompt(api), Suggestions)
-    except LLMError as error:
-        return api, str(error)
-    return apply_suggestions(api, answer), None
+    for start in range(0, len(api.endpoints), BATCH):
+        try:
+            answer = await ask(provider, _SYSTEM, _prompt(api, start), Suggestions)
+        except LLMError as error:
+            return api, str(error)
+        api = apply_suggestions(api, answer)
+    return api, None
 
 
 def apply_suggestions(api: Api, answer: Suggestions) -> Api:
@@ -67,11 +70,11 @@ def apply_suggestions(api: Api, answer: Suggestions) -> Api:
     return api.model_copy(update={"endpoints": tuple(endpoints)})
 
 
-def _prompt(api: Api) -> str:
+def _prompt(api: Api, start: int) -> str:
     return "\n".join(
         f"{number}. {endpoint.method} {endpoint.template} current name: {endpoint.name}"
         f" fields: {', '.join(_fields(endpoint)) or 'unknown'}"
-        for number, endpoint in enumerate(api.endpoints[:MAX_ENDPOINTS], start=1)
+        for number, endpoint in enumerate(api.endpoints[start : start + BATCH], start + 1)
     )
 
 

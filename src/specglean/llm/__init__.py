@@ -50,7 +50,9 @@ def create_provider(
         )
     else:
         base_url = settings.get("SPECGLEAN_OLLAMA_URL") or "http://127.0.0.1:11434"
-        provider = OllamaProvider(chosen, base_url=base_url)
+        # 4096 keeps the default model inside 8 GB of video memory. Larger ones spill into RAM.
+        context = int(number("SPECGLEAN_OLLAMA_CONTEXT", 4096))
+        provider = OllamaProvider(chosen, base_url=base_url, context=context)
     return RecordingProvider(provider, recording) if recording else provider
 
 
