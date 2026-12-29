@@ -11,6 +11,7 @@ import asyncio
 import json
 import platform
 import socket
+import subprocess
 import tempfile
 import threading
 import time
@@ -18,7 +19,6 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import asdict
 from datetime import UTC, datetime
-from importlib.metadata import version
 from pathlib import Path
 from typing import Any
 
@@ -57,6 +57,12 @@ def _serve(app: FastAPI) -> Iterator[str]:
         thread.join(timeout=10)
 
 
+def _commit() -> str:
+    command = ["git", "describe", "--always", "--dirty", "--exclude=*"]
+    result = subprocess.run(command, capture_output=True, text=True, check=False)  # noqa: S603
+    return result.stdout.strip() or "unknown"
+
+
 async def measure(site: str, agent: str, model: str | None, max_steps: int) -> dict[str, Any]:
     app = SITES[site]()
     provider = None
@@ -89,7 +95,7 @@ async def measure(site: str, agent: str, model: str | None, max_steps: int) -> d
         "model": provider.name if provider else None,
         "max_steps": max_steps,
         "date": datetime.now(UTC).isoformat(timespec="seconds"),
-        "version": version("specglean"),
+        "commit": _commit(),
         "platform": platform.platform(),
         "seconds": round(seconds, 1),
         "stop_reason": str(result.stop_reason),
