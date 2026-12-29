@@ -117,10 +117,10 @@ response fields, among the endpoints found, with exactly the reference types.
 <!-- benchmark:start -->
 | Site | Step limit | Explorer | Endpoints found | False positives | Correct fields | Time | Runs |
 |---|---|---|---|---|---|---|---|
-| shop | 15 | Heuristic | 11 of 11 | 0 | 96.4% | 12 s | 3 |
+| shop | 15 | Heuristic | 11 of 11 | 0 | 96.4% | 13 s | 3 |
 | shop | 15 | Ollama `qwen3.5:9b` | 11 of 11 | 0 | 96.4% | 70 s | 1 |
 | shop | 15 | Gemini | pending | pending | pending | pending | 0 |
-| shop | 40 | Heuristic | 11 of 11 | 0 | 100% | 18 s (18 to 19) | 3 |
+| shop | 40 | Heuristic | 11 of 11 | 0 | 100% | 21 s | 3 |
 | shop | 40 | Ollama | pending | pending | pending | pending | 0 |
 | shop | 40 | Gemini | pending | pending | pending | pending | 0 |
 | transit | 15 | Heuristic | 9 of 10 | 0 | 96.4% | 11 s | 3 |
@@ -130,7 +130,7 @@ response fields, among the endpoints found, with exactly the reference types.
 | transit | 40 | Ollama | pending | pending | pending | pending | 0 |
 | transit | 40 | Gemini | pending | pending | pending | pending | 0 |
 
-Median, with the range when runs differ. Measured at commit 53daf46.
+Median, with the range when runs differ. Measured at commit 53daf46, de5d6fd.
 <!-- benchmark:end -->
 
 How to read it:
@@ -141,8 +141,8 @@ How to read it:
   site no longer counts as unseen. The original result is in
   [benchmark/results/history](benchmark/results/history).
 - Both sites are small and were written by the author. They say little about large real sites.
-- The Ollama row is a single run, too few to compare it with the heuristic. It used a context of
-  8192 tokens. The series was stopped because the computer ran out of memory, and a retry with the
+- The Ollama row is a single run, too few to compare it with the heuristic. It was made before the
+  shop was redesigned, on shorter pages, with a context of 8192 tokens. The series was stopped because the computer ran out of memory, and a retry with the
   current default of 4096 was stopped for the same reason. Gemini has not been run.
 - Times were measured on a laptop with an NVIDIA RTX 4060 (8 GB) and up to 20 requests per second.
   The default pace is 2.
