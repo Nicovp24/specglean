@@ -42,15 +42,23 @@ class QueryParameter(_Frozen):
     value: Scalar
 
 
+class Segment(_Frozen):
+    literal: str | None
+    """The text itself, or ``None`` when it looks like data."""
+    value: Scalar
+    """Always present: its digest tells whether the segment also appears in a response."""
+
+
 class Location(_Frozen):
     origin: str
-    path: list[str | Scalar]
-    """Literal segments as text, segments that look like data as scalars."""
+    path: list[Segment]
     query: list[QueryParameter] = []
 
     def __str__(self) -> str:
         segments = [
-            segment if isinstance(segment, str) else f"{{{segment.format or segment.type}}}"
+            segment.literal
+            if segment.literal is not None
+            else f"{{{segment.value.format or segment.value.type}}}"
             for segment in self.path
         ]
         return f"{self.origin}/{'/'.join(segments)}"

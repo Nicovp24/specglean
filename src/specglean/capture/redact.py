@@ -19,6 +19,7 @@ from specglean.capture.model import (
     QueryParameter,
     Scalar,
     ScalarType,
+    Segment,
     Shape,
 )
 
@@ -26,7 +27,9 @@ MAX_ITEMS = 50
 MAX_DEPTH = 40
 
 _PATTERNS = {
-    "integer": re.compile(r"-?\d{1,18}"),
+    "integer": re.compile(r"0|-?[1-9]\d{0,17}"),
+    # Codes such as "007" would lose their zeros as numbers.
+    "digits": re.compile(r"\d+"),
     "number": re.compile(r"-?\d{1,18}\.\d{1,18}"),
     "uuid": re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", re.IGNORECASE),
     "email": re.compile(r"[^@\s/]+@[^@\s/]+\.[^@\s/]+"),
@@ -55,7 +58,7 @@ def classify(text: str) -> str | None:
     """Name the format of a string, or ``None`` for free text."""
     if len(text) > 4096:
         return None
-    for name in ("integer", "number", "uuid", "email", "uri", "jwt", "phone"):
+    for name in ("integer", "digits", "number", "uuid", "email", "uri", "jwt", "phone"):
         if _PATTERNS[name].fullmatch(text):
             return name
     if text in ("true", "false"):
@@ -165,11 +168,10 @@ class Redactor:
             ],
         )
 
-    def _segment(self, segment: str) -> str | Scalar:
+    def _segment(self, segment: str) -> Segment:
         text = unquote(segment)
-        if _PLAIN_SEGMENT.fullmatch(text) and classify(text) is None:
-            return text
-        return self.scalar(text)
+        plain = _PLAIN_SEGMENT.fullmatch(text) and classify(text) is None
+        return Segment(literal=text if plain else None, value=self.scalar(text))
 
 
 def is_json(media_type: str) -> bool:

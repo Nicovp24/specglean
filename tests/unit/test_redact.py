@@ -10,6 +10,8 @@ from specglean.capture.redact import Redactor, classify, custom_header_names, me
     ("text", "expected"),
     [
         ("42", "integer"),
+        ("0", "integer"),
+        ("007", "digits"),
         ("-4.5", "number"),
         ("true", "boolean"),
         ("4b3c9f0e-1a2b-4c3d-8e9f-0a1b2c3d4e5f", "uuid"),
