@@ -66,6 +66,8 @@ class LogEntry(BaseModel):
     kind: Literal["step", "page", "problem"]
     text: str
     detail: str = ""
+    found: int = 0
+    """Endpoints that were first seen after this entry and before the next one."""
 
 
 class BlockedView(BaseModel):
@@ -81,6 +83,8 @@ class Snapshot(BaseModel):
     status: Literal["idle", "running", "finished", "failed"] = "idle"
     url: str = ""
     agent: str = ""
+    max_steps: int = 0
+    requests: int = 0
     stop_reason: str = ""
     problem: str = ""
     page: str = ""
@@ -144,7 +148,13 @@ class LiveSession:
         )
         self._exchanges = []
         self._last_frame = None
-        self.snapshot = Snapshot(status="running", url=request.url, agent=request.agent)
+        self.snapshot = Snapshot(
+            status="running",
+            url=request.url,
+            agent=request.agent,
+            max_steps=request.max_steps,
+            log=[LogEntry(kind="page", text="Open the first page")],
+        )
         self._task = asyncio.create_task(self._run(request, provider))
         self._publish()
 
@@ -204,6 +214,11 @@ class LiveSession:
         self._stale = False
         api = infer_api(self._exchanges)
         self.snapshot.endpoints = [view_endpoint(endpoint) for endpoint in api.endpoints]
+        self.snapshot.requests = len(self._exchanges)
+        # Two routes can merge into one as evidence grows, so only a new maximum is a discovery.
+        found = len(api.endpoints) - sum(entry.found for entry in self.snapshot.log)
+        if found > 0:
+            self.snapshot.log[-1].found += found
 
     def _on_event(self, event: Event) -> None:
         match event:
@@ -212,6 +227,8 @@ class LiveSession:
                 self._stale = True
                 return
             case ActionChosen(_, kind, label, target, _, reason):
+                if self._stale:
+                    self._infer()  # Credit the previous step with what it caused.
                 text = _VERBS[kind].format(label=label.partition(" #")[0] or "the page")
                 detail = reason or (target if kind == "open" else "")
                 self._log(LogEntry(kind="step", text=text, detail=detail))

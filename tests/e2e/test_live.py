@@ -33,6 +33,7 @@ async def test_frames_endpoints_and_files_arrive_live(tmp_path: Path, shop: Site
     assert frames[0].startswith(b"\xff\xd8"), "frames are JPEG images"
     found = [len(state["endpoints"]) for state in states]
     assert any(0 < count <= found[-1] for count in found[:-1]), "endpoints appear before the end"
+    assert sum(entry["found"] for entry in states[-1]["log"]) == found[-1]
     assert set(states[-1]["files"]) == {"openapi.json", "client.py", "server.py"}
 
 
