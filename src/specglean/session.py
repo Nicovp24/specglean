@@ -217,7 +217,7 @@ class _Visit:
             pending = any(item is not action and item in controls for item in ranked)
             if action.kind is not Kind.OPEN and page.url != url and pending:
                 self.memory.unfinished(url)
-                frontier.setdefault(url, Action(Kind.OPEN, "go back", self._route(url), url=url))
+                frontier.setdefault(url, Action(Kind.OPEN, "the previous page", self._route(url), url=url))
         return StopReason.MAX_STEPS
 
     async def _read(self, page: Page) -> list[Action]:

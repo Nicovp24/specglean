@@ -2,6 +2,9 @@
 
 import asyncio
 import json
+import secrets
+import threading
+import webbrowser
 from collections import Counter
 from collections.abc import Callable, Coroutine
 from enum import StrEnum
@@ -9,6 +12,7 @@ from pathlib import Path
 from typing import Annotated, Any
 
 import typer
+import uvicorn
 
 from specglean.capture.events import (
     ActionChosen,
@@ -23,6 +27,8 @@ from specglean.generate import render_all
 from specglean.infer import Api, infer_api
 from specglean.llm import LLMError, LLMProvider, ProviderName, create_provider
 from specglean.policy import Limits, ScopeError
+from specglean.server.app import create_app
+from specglean.server.live import LiveSession
 from specglean.session import CaptureOptions, CaptureResult, StopReason, run_capture
 from specglean.store import Store, StoreError
 
@@ -222,6 +228,25 @@ def generate(
         typer.echo(f"{out / name}")
     called = sum(endpoint.executed for endpoint in api.endpoints)
     typer.echo(f"{called} endpoints, {len(api.endpoints) - called} observed but not executed")
+
+
+@app.command()
+def ui(
+    port: Annotated[int, typer.Option(min=1024, max=65535)] = 8200,
+    open_browser: Annotated[
+        bool, typer.Option("--open/--no-open", help="Open the interface in the default browser.")
+    ] = True,
+    db: Database = Path("specglean.db"),
+) -> None:
+    """Watch the exploration live in a local web interface."""
+    token = secrets.token_urlsafe(24)
+    # The fragment never leaves the browser, so the token stays out of logs and referrers.
+    address = f"http://127.0.0.1:{port}/#token={token}"
+    server = create_app(LiveSession(db), token=token, port=port)
+    typer.echo(f"Open {address}\nPress Ctrl+C to stop.")
+    if open_browser:
+        threading.Timer(1, webbrowser.open, [address]).start()
+    uvicorn.run(server, host="127.0.0.1", port=port, log_level="warning")
 
 
 async def _improve(api: Api, provider: LLMProvider | None) -> tuple[Api, str | None]:

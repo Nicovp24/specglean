@@ -16,6 +16,7 @@ dependencies = [
     "python-dotenv>=1.2.5",
     "typer>=0.30",
     "uvicorn>=0.58",
+    "websockets>=17.4",
 ]
 
 [project.scripts]
@@ -27,6 +28,8 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/specglean"]
+# Built by "npm run build" in web/ and ignored by git.
+artifacts = ["src/specglean/server/static"]
 
 [dependency-groups]
 dev = [

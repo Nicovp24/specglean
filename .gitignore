@@ -11,3 +11,6 @@ dist/
 *.db-wal
 *.db-shm
 node_modules/
+src/specglean/server/static/
+web/.angular/
+out/
